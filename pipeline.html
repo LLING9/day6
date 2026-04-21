@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>카드뉴스 파이프라인 — 이거 몰랐으면 손해봤다</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0f1117;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    min-height: 100vh;
+    padding: 40px 24px 60px;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 12px;
+  }
+  .header-label {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: #475569;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .header-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #f1f5f9;
+    margin-top: 6px;
+    margin-bottom: 4px;
+  }
+  .header-sub {
+    font-size: 0.82rem;
+    color: #64748b;
+    margin-bottom: 36px;
+  }
+
+  /* ── Pipeline row ── */
+  .pipeline {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    max-width: 1100px;
+    margin: 0 auto;
+    gap: 0;
+  }
+
+  .stage {
+    flex: 1;
+    min-width: 0;
+    cursor: pointer;
+  }
+
+  .stage-card {
+    background: #1e2330;
+    border: 1px solid #2d3548;
+    border-radius: 12px;
+    padding: 22px;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .stage:hover .stage-card,
+  .stage.active .stage-card {
+    border-color: #4f6ef7;
+    background: #1a2040;
+  }
+
+  .stage-num {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #4f6ef7;
+    margin-bottom: 6px;
+  }
+
+  .stage-cmd {
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #f1f5f9;
+    margin-bottom: 3px;
+  }
+
+  .stage-desc {
+    font-size: 0.78rem;
+    color: #64748b;
+    margin-bottom: 14px;
+    line-height: 1.4;
+  }
+
+  .pill {
+    display: inline-block;
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 20px;
+    margin-bottom: 14px;
+  }
+  .pill-done    { background: #1e3a2f; color: #4ade80; border: 1px solid #166534; }
+  .pill-pending { background: #2d1e1e; color: #f87171; border: 1px solid #7f1d1d; }
+
+  .data-block {
+    background: #161a27;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 0.75rem;
+    color: #94a3b8;
+    line-height: 1.6;
+  }
+  .data-block strong {
+    color: #cbd5e1;
+    font-weight: 600;
+  }
+  .data-block .dim {
+    color: #475569;
+    font-style: italic;
+  }
+
+  /* ── Arrow ── */
+  .arrow {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 52px 10px 0;
+    flex-shrink: 0;
+    color: #2d3548;
+  }
+
+  /* ── Detail panel ── */
+  .detail-panel {
+    max-width: 1100px;
+    margin: 28px auto 0;
+    background: #1e2330;
+    border: 1px solid #2d3548;
+    border-radius: 12px;
+    padding: 26px;
+    display: none;
+  }
+  .detail-panel.visible {
+    display: block;
+    animation: fadeIn 0.15s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity:0; transform:translateY(-6px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  .detail-title {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #475569;
+    margin-bottom: 16px;
+  }
+
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+  }
+
+  .card-item {
+    background: #161a27;
+    border-radius: 8px;
+    padding: 12px;
+    border: 1px solid #2d3548;
+  }
+  .card-item .card-n {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #4f6ef7;
+    letter-spacing: 0.08em;
+    margin-bottom: 4px;
+  }
+  .card-item .card-role {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: #94a3b8;
+    margin-bottom: 6px;
+  }
+  .card-item .card-body {
+    font-size: 0.73rem;
+    color: #64748b;
+    line-height: 1.5;
+  }
+
+  .field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .field-item .field-label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #475569;
+    margin-bottom: 6px;
+  }
+  .field-item .field-value {
+    font-size: 0.8rem;
+    color: #94a3b8;
+    line-height: 1.6;
+    background: #161a27;
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+
+  /* ── Prompt section ── */
+  .prompt-section {
+    max-width: 1100px;
+    margin: 24px auto 0;
+    background: #161a27;
+    border: 1px solid #2d3548;
+    border-radius: 10px;
+    padding: 18px 22px;
+  }
+  .prompt-label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #475569;
+    margin-bottom: 10px;
+  }
+  #prompt-text {
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 0.77rem;
+    color: #94a3b8;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+  .copy-btn {
+    margin-top: 12px;
+    background: #2d3548;
+    color: #e2e8f0;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .copy-btn:hover { background: #3d4a62; }
+  .copy-btn.copied { background: #166534; color: #4ade80; }
+
+  @media (max-width: 800px) {
+    .pipeline { flex-direction: column; }
+    .arrow { padding: 6px 0; transform: rotate(90deg); }
+    .cards-grid { grid-template-columns: 1fr 1fr; }
+    .field-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-label">카드뉴스 생성 파이프라인</div>
+  <div class="header-title">"이거 몰랐으면 손해봤다"</div>
+  <div class="header-sub">2030 청년 금융혜택 · 소재 1 기준</div>
+</div>
+
+<div class="pipeline">
+
+  <!-- ── Stage 1: card-idea ── -->
+  <div class="stage" onclick="toggle(0)">
+    <div class="stage-card">
+      <div class="stage-num">Step 1</div>
+      <div class="stage-cmd">/card-idea</div>
+      <div class="stage-desc">소재 생성 & 피드백 고도화</div>
+      <div class="pill pill-done">✓ 완료</div>
+      <div class="data-block">
+        <strong>제목:</strong> 이거 몰랐으면 손해봤다<br>
+        <strong>타겟:</strong> 취업 1~3년차 25~30세<br>
+        <strong>핵심 메시지:</strong> 신청하는 사람만 받는다<br>
+        <strong>감정 곡선:</strong> 공감→문제→해결→증거→CTA
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow">
+    <svg width="28" height="16" viewBox="0 0 28 16" fill="none">
+      <path d="M0 8H24M24 8L18 2M24 8L18 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <!-- ── Stage 2: card-write ── -->
+  <div class="stage" onclick="toggle(1)">
+    <div class="stage-card">
+      <div class="stage-num">Step 2</div>
+      <div class="stage-cmd">/card-write</div>
+      <div class="stage-desc">감정 곡선이 적용된 카피 작성</div>
+      <div class="pill pill-pending">미구현</div>
+      <div class="data-block">
+        <strong>입력:</strong> 소재 1 (위 확정본)<br>
+        <strong>출력 예정:</strong><br>
+        카드 1~5 헤드라인 + 본문<br>
+        <span class="dim">아직 실행 전</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow">
+    <svg width="28" height="16" viewBox="0 0 28 16" fill="none">
+      <path d="M0 8H24M24 8L18 2M24 8L18 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <!-- ── Stage 3: card-make ── -->
+  <div class="stage" onclick="toggle(2)">
+    <div class="stage-card">
+      <div class="stage-num">Step 3</div>
+      <div class="stage-cmd">/card-make</div>
+      <div class="stage-desc">HTML 카드뉴스 5장 생성</div>
+      <div class="pill pill-pending">미구현</div>
+      <div class="data-block">
+        <strong>입력:</strong> 카피 5세트<br>
+        <strong>출력 예정:</strong><br>
+        card-01~05.html<br>
+        <span class="dim">1080×1350px · 아직 실행 전</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Detail Panel ── -->
+<div class="detail-panel" id="detail"></div>
+
+<!-- ── Prompt ── -->
+<div class="prompt-section">
+  <div class="prompt-label">단계 클릭 시 프롬프트 생성</div>
+  <div id="prompt-text">단계 카드를 클릭하면 해당 단계의 프롬프트가 여기에 표시됩니다.</div>
+  <button class="copy-btn" id="copy-btn" onclick="copyPrompt()">복사</button>
+</div>
+
+<script>
+const DETAIL = {
+  0: {
+    type: 'idea',
+    prompt: `[/card-idea 완료] 소재: "이거 몰랐으면 손해봤다"
+
+주제: 2030 청년이 알면 좋을 경제 정책 및 금융상품
+타겟 독자: 취업 1~3년차, 통장에 돈이 쌓이기 시작한 25~30세 직장인
+핵심 메시지: 청년 전용 금융혜택은 신청하는 사람만 받는다 — 모르면 그냥 지나친다
+
+감정 곡선: 공감(1장) → 문제제기(2장) → 해결책(3장) → 증거/사례(4장) → 행동촉구(5장)
+
+다음 단계: /card-write로 각 카드의 카피를 작성하세요.`
+  },
+  1: {
+    type: 'write',
+    prompt: `[/card-write 대기 중] 아직 구현되지 않은 단계입니다.
+
+입력 예정: /card-idea가 확정한 소재 1 ("이거 몰랐으면 손해봤다")
+출력 예정: 카드 1~5장 헤드라인 + 본문 카피, 톤앤매너 가이드
+
+구현 후 이 단계를 실행하면 감정 곡선에 맞는 카피 5세트가 생성됩니다.`
+  },
+  2: {
+    type: 'make',
+    prompt: `[/card-make 대기 중] 아직 구현되지 않은 단계입니다.
+
+입력 예정: /card-write가 작성한 카피 5세트
+출력 예정: card-01.html ~ card-05.html (1080×1350px, 통일된 색상·폰트·레이아웃)
+
+구현 후 이 단계를 실행하면 브라우저에서 바로 확인 가능한 HTML 카드뉴스 5장이 생성됩니다.`
+  }
+};
+
+const CARDS = [
+  { n: "1장", role: "훅 (공감)", body: "\"나만 이런 혜택 못 받고 있는 거 아니야?\" — 청년 금융혜택 무지 공감" },
+  { n: "2장", role: "문제제기", body: "청년도약계좌·ISA·주택드림청약 — 있는데 신청 안 한 사람이 태반" },
+  { n: "3장", role: "해결책", body: "나이·소득별로 내가 받을 수 있는 혜택 찾는 법 — 체크리스트" },
+  { n: "4장", role: "증거/사례", body: "도약계좌 5년 납입 시 최대 5,000만원 수령 시뮬레이션" },
+  { n: "5장", role: "행동촉구 (CTA)", body: "청년정책포털 들어가서 내 혜택 조회 + 도약계좌 신청하는 법" }
+];
+
+let activeIdx = null;
+
+function toggle(i) {
+  const panel = document.getElementById('detail');
+  const stages = document.querySelectorAll('.stage');
+
+  if (activeIdx === i) {
+    panel.classList.remove('visible');
+    stages[i].classList.remove('active');
+    activeIdx = null;
+    setPrompt(null);
+    return;
+  }
+
+  stages.forEach(el => el.classList.remove('active'));
+  stages[i].classList.add('active');
+  activeIdx = i;
+
+  if (i === 0) {
+    panel.innerHTML = `
+      <div class="detail-title">소재 1 — 카드 5장 구성 개요</div>
+      <div class="cards-grid">
+        ${CARDS.map(c => `
+          <div class="card-item">
+            <div class="card-n">${c.n}</div>
+            <div class="card-role">${c.role}</div>
+            <div class="card-body">${c.body}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div style="margin-top:16px;">
+        <div class="field-grid">
+          <div class="field-item">
+            <div class="field-label">핵심 메시지</div>
+            <div class="field-value">청년 전용 금융혜택은 신청하는 사람만 받는다 — 모르면 그냥 지나친다</div>
+          </div>
+          <div class="field-item">
+            <div class="field-label">타겟 독자</div>
+            <div class="field-value">취업 1~3년차, 통장에 돈이 조금씩 쌓이기 시작한 25~30세 직장인</div>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (i === 1) {
+    panel.innerHTML = `
+      <div class="detail-title">/card-write — 작성 예정 카피 구조</div>
+      <div class="cards-grid">
+        ${CARDS.map(c => `
+          <div class="card-item">
+            <div class="card-n">${c.n}</div>
+            <div class="card-role">${c.role}</div>
+            <div class="card-body" style="color:#3d4a62;font-style:italic;">카피 미작성</div>
+          </div>
+        `).join('')}
+      </div>
+      <div style="margin-top:14px;font-size:0.78rem;color:#475569;">
+        /card-write 스킬 구현 후 실행하면 각 카드의 헤드라인과 본문이 채워집니다.
+      </div>
+    `;
+  } else {
+    panel.innerHTML = `
+      <div class="detail-title">/card-make — 생성 예정 HTML 파일</div>
+      <div class="cards-grid">
+        ${CARDS.map((c, idx) => `
+          <div class="card-item">
+            <div class="card-n">${c.n}</div>
+            <div class="card-role" style="font-family:monospace;font-size:0.7rem;color:#3d4a62;">card-0${idx+1}.html</div>
+            <div class="card-body" style="color:#3d4a62;font-style:italic;">1080×1350px · 미생성</div>
+          </div>
+        `).join('')}
+      </div>
+      <div style="margin-top:14px;font-size:0.78rem;color:#475569;">
+        /card-make 스킬 구현 후 실행하면 브라우저에서 바로 열 수 있는 HTML 카드뉴스 5장이 생성됩니다.
+      </div>
+    `;
+  }
+
+  panel.classList.add('visible');
+  setPrompt(i);
+}
+
+function setPrompt(i) {
+  document.getElementById('prompt-text').textContent =
+    i === null
+      ? '단계 카드를 클릭하면 해당 단계의 프롬프트가 여기에 표시됩니다.'
+      : DETAIL[i].prompt;
+}
+
+function copyPrompt() {
+  const text = document.getElementById('prompt-text').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = '복사됨!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '복사'; btn.classList.remove('copied'); }, 1500);
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+# CC Bootstrap
+*.db
+*.sqlite
+.env
+.env.*
+__pycache__/
+node_modules/
+.DS_Store
+
+# Python
+*.pyc
+*.pyo
+*.pyd
+.Python
+venv/
+.venv/
+env/
+.env/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Output
+output/
+*.html.bak

@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>카드뉴스 파이프라인 맵</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #0f1117;
+  color: #e2e8f0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Header ── */
+.header {
+  padding: 14px 20px;
+  border-bottom: 1px solid #1e2330;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.header-title { font-size: 0.85rem; font-weight: 700; color: #f1f5f9; }
+.header-sub   { font-size: 0.72rem; color: #475569; }
+
+/* ── Main layout ── */
+.main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ── Sidebar (controls) ── */
+.sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  border-right: 1px solid #1e2330;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 16px;
+  gap: 20px;
+}
+
+.ctrl-section {}
+.ctrl-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #475569;
+  margin-bottom: 8px;
+}
+
+/* presets */
+.preset-btns { display: flex; flex-direction: column; gap: 4px; }
+.preset-btn {
+  background: #1e2330;
+  border: 1px solid #2d3548;
+  border-radius: 6px;
+  color: #94a3b8;
+  font-size: 0.75rem;
+  padding: 6px 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.preset-btn:hover  { background: #252d3d; color: #e2e8f0; }
+.preset-btn.active { background: #1a2040; border-color: #4f6ef7; color: #c7d2fe; }
+
+/* checkboxes */
+.check-list { display: flex; flex-direction: column; gap: 6px; }
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+.check-item input { accent-color: #4f6ef7; cursor: pointer; }
+.dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+}
+
+/* comments */
+.comments-empty { font-size: 0.72rem; color: #334155; font-style: italic; }
+.comment-list { display: flex; flex-direction: column; gap: 6px; }
+.comment-item {
+  background: #161a27;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 0.72rem;
+  color: #94a3b8;
+  line-height: 1.5;
+}
+.comment-item .c-target {
+  font-weight: 600;
+  color: #c4b5fd;
+  margin-bottom: 2px;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.comment-item .c-text { color: #94a3b8; }
+.comment-item .c-del {
+  margin-top: 4px;
+  background: none;
+  border: none;
+  color: #334155;
+  font-size: 0.68rem;
+  cursor: pointer;
+  padding: 0;
+}
+.comment-item .c-del:hover { color: #f87171; }
+
+/* zoom btns */
+.zoom-btns { display: flex; gap: 4px; }
+.zoom-btn {
+  background: #1e2330;
+  border: 1px solid #2d3548;
+  border-radius: 4px;
+  color: #94a3b8;
+  font-size: 0.8rem;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  transition: background 0.15s;
+  display: flex; align-items: center; justify-content: center;
+}
+.zoom-btn:hover { background: #252d3d; }
+
+/* ── Canvas area ── */
+.canvas-area {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0f1117;
+}
+#svg-wrap {
+  transform-origin: center center;
+  transition: transform 0.2s;
+}
+svg {
+  display: block;
+  overflow: visible;
+}
+
+/* ── Legend ── */
+.legend {
+  position: absolute;
+  bottom: 14px;
+  right: 16px;
+  display: flex;
+  gap: 14px;
+  background: rgba(15,17,23,0.85);
+  border: 1px solid #1e2330;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.leg-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.65rem;
+  color: #64748b;
+}
+.leg-line {
+  width: 22px; height: 2px;
+}
+
+/* ── Modal ── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  display: none;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: #1e2330;
+  border: 1px solid #2d3548;
+  border-radius: 12px;
+  padding: 20px;
+  width: 340px;
+}
+.modal-title { font-size: 0.78rem; font-weight: 700; color: #f1f5f9; margin-bottom: 4px; }
+.modal-sub   { font-size: 0.68rem; color: #475569; margin-bottom: 12px; }
+.modal textarea {
+  width: 100%;
+  background: #161a27;
+  border: 1px solid #2d3548;
+  border-radius: 6px;
+  color: #e2e8f0;
+  font-size: 0.78rem;
+  font-family: inherit;
+  padding: 10px;
+  resize: vertical;
+  min-height: 80px;
+  outline: none;
+}
+.modal textarea:focus { border-color: #4f6ef7; }
+.modal-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.modal-btn {
+  background: #2d3548;
+  border: none;
+  border-radius: 6px;
+  color: #e2e8f0;
+  font-size: 0.75rem;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.modal-btn.primary { background: #4f6ef7; color: #fff; }
+.modal-btn:hover { filter: brightness(1.15); }
+
+/* ── Prompt bar ── */
+.prompt-bar {
+  border-top: 1px solid #1e2330;
+  padding: 14px 20px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: #0d1018;
+}
+.prompt-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #475569;
+  white-space: nowrap;
+  padding-top: 2px;
+}
+#prompt-text {
+  font-family: "SF Mono", "Fira Code", monospace;
+  font-size: 0.72rem;
+  color: #94a3b8;
+  line-height: 1.6;
+  flex: 1;
+}
+.copy-btn {
+  background: #1e2330;
+  border: 1px solid #2d3548;
+  border-radius: 6px;
+  color: #e2e8f0;
+  font-size: 0.72rem;
+  padding: 5px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.copy-btn:hover { background: #252d3d; }
+.copy-btn.copied { background: #166534; color: #4ade80; border-color: #166534; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-title">카드뉴스 파이프라인 맵</div>
+  <div class="header-sub">노드 클릭 → 코멘트 추가 · 프롬프트 자동 생성</div>
+</div>
+
+<div class="main">
+
+  <!-- ── Sidebar ── -->
+  <div class="sidebar">
+
+    <div class="ctrl-section">
+      <div class="ctrl-label">뷰 프리셋</div>
+      <div class="preset-btns">
+        <button class="preset-btn active" onclick="applyPreset('all')">전체 파이프라인</button>
+        <button class="preset-btn" onclick="applyPreset('skills')">스킬만 보기</button>
+        <button class="preset-btn" onclick="applyPreset('data')">데이터 흐름만</button>
+        <button class="preset-btn" onclick="applyPreset('done')">완료된 것만</button>
+      </div>
+    </div>
+
+    <div class="ctrl-section">
+      <div class="ctrl-label">레이어</div>
+      <div class="check-list">
+        <label class="check-item">
+          <input type="checkbox" id="layer-input" checked onchange="renderDiagram()">
+          <span class="dot" style="background:#3b82f6"></span> 입력
+        </label>
+        <label class="check-item">
+          <input type="checkbox" id="layer-skills" checked onchange="renderDiagram()">
+          <span class="dot" style="background:#a78bfa"></span> 스킬
+        </label>
+        <label class="check-item">
+          <input type="checkbox" id="layer-artifacts" checked onchange="renderDiagram()">
+          <span class="dot" style="background:#34d399"></span> 아티팩트
+        </label>
+      </div>
+    </div>
+
+    <div class="ctrl-section">
+      <div class="ctrl-label">연결 타입</div>
+      <div class="check-list">
+        <label class="check-item">
+          <input type="checkbox" id="conn-dataflow" checked onchange="renderDiagram()">
+          <span class="dot" style="background:#3b82f6"></span> 데이터 흐름
+        </label>
+        <label class="check-item">
+          <input type="checkbox" id="conn-skillinvoke" checked onchange="renderDiagram()">
+          <span class="dot" style="background:#f97316"></span> 스킬 호출
+        </label>
+      </div>
+    </div>
+
+    <div class="ctrl-section">
+      <div class="ctrl-label">줌</div>
+      <div class="zoom-btns">
+        <button class="zoom-btn" onclick="zoom(1.2)">+</button>
+        <button class="zoom-btn" onclick="zoom(0.83)">−</button>
+        <button class="zoom-btn" onclick="resetZoom()" title="리셋">⊙</button>
+      </div>
+    </div>
+
+    <div class="ctrl-section" style="flex:1;">
+      <div class="ctrl-label">코멘트 (<span id="comment-count">0</span>)</div>
+      <div id="comments-container">
+        <div class="comments-empty" id="no-comments">노드를 클릭해서 메모를 추가하세요.</div>
+        <div class="comment-list" id="comment-list"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Canvas ── -->
+  <div class="canvas-area" id="canvas-area">
+    <div id="svg-wrap">
+      <svg id="diagram" width="700" height="310" viewBox="0 0 700 310"></svg>
+    </div>
+
+    <div class="legend">
+      <div class="leg-item">
+        <div class="leg-line" style="background:#3b82f6"></div>
+        데이터 흐름
+      </div>
+      <div class="leg-item">
+        <div class="leg-line" style="background:#f97316;
+          background: repeating-linear-gradient(90deg,#f97316 0,#f97316 6px,transparent 6px,transparent 10px)">
+        </div>
+        스킬 호출
+      </div>
+      <div class="leg-item"><span style="color:#4ade80">●</span> 완료</div>
+      <div class="leg-item"><span style="color:#fb923c">●</span> 미구현</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Prompt bar ── -->
+<div class="prompt-bar">
+  <div class="prompt-label">프롬프트</div>
+  <div id="prompt-text"></div>
+  <button class="copy-btn" id="copy-btn" onclick="copyPrompt()">복사</button>
+</div>
+
+<!-- ── Modal ── -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title" id="modal-node-name"></div>
+    <div class="modal-sub" id="modal-node-sub"></div>
+    <textarea id="modal-input" placeholder="이 단계에 대한 메모나 피드백을 입력하세요..."></textarea>
+    <div class="modal-btns">
+      <button class="modal-btn" onclick="closeModal()">취소</button>
+      <button class="modal-btn primary" onclick="saveComment()">저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Data ──
+const NODES = [
+  {
+    id: 'user-input',
+    label: '사용자 입력',
+    subtitle: '주제: 2030 청년 금융',
+    x: 20, y: 110, w: 130, h: 55,
+    layer: 'input',
+    status: 'done',
+    detail: '주제 키워드 또는 빈 상태로 호출'
+  },
+  {
+    id: 'card-idea',
+    label: '/card-idea',
+    subtitle: 'skills/card-idea/SKILL.md',
+    x: 190, y: 110, w: 140, h: 55,
+    layer: 'skills',
+    status: 'done',
+    detail: '소재 3개 생성 → 피드백 → 확정'
+  },
+  {
+    id: 'idea-out',
+    label: '소재 확정',
+    subtitle: '"이거 몰랐으면 손해봤다"',
+    x: 380, y: 110, w: 140, h: 55,
+    layer: 'artifacts',
+    status: 'filled',
+    detail: '제목·타겟·감정곡선·카드5장 구성 포함'
+  },
+  {
+    id: 'card-write',
+    label: '/card-write',
+    subtitle: '미구현',
+    x: 560, y: 110, w: 140, h: 55,
+    layer: 'skills',
+    status: 'pending',
+    detail: '감정 곡선이 적용된 카피 5세트 작성'
+  },
+  {
+    id: 'copy-out',
+    label: '카피 5세트',
+    subtitle: '카드 1~5장 헤드라인+본문',
+    x: 560, y: 230, w: 140, h: 55,
+    layer: 'artifacts',
+    status: 'empty',
+    detail: '/card-write 실행 후 생성됨'
+  },
+  {
+    id: 'card-make',
+    label: '/card-make',
+    subtitle: '미구현',
+    x: 380, y: 230, w: 140, h: 55,
+    layer: 'skills',
+    status: 'pending',
+    detail: 'HTML 카드뉴스 5장 생성 (1080×1350px)'
+  },
+  {
+    id: 'html-out',
+    label: 'HTML 카드뉴스',
+    subtitle: 'card-01~05.html',
+    x: 190, y: 230, w: 140, h: 55,
+    layer: 'artifacts',
+    status: 'empty',
+    detail: '1080×1350px · 브라우저에서 바로 열기 가능'
+  },
+];
+
+const CONNECTIONS = [
+  { from: 'user-input', to: 'card-idea',  type: 'skill-invoke' },
+  { from: 'card-idea',  to: 'idea-out',   type: 'data-flow' },
+  { from: 'idea-out',   to: 'card-write', type: 'skill-invoke' },
+  { from: 'card-write', to: 'copy-out',   type: 'data-flow',    vertical: true },
+  { from: 'copy-out',   to: 'card-make',  type: 'skill-invoke', reverse: true },
+  { from: 'card-make',  to: 'html-out',   type: 'data-flow',    reverse: true },
+];
+
+// ── State ──
+const state = {
+  layers:  { input: true, skills: true, artifacts: true },
+  conns:   { 'data-flow': true, 'skill-invoke': true },
+  comments: [],
+  scale: 1,
+  activePreset: 'all',
+};
+
+let modalTargetId = null;
+
+// ── Colors ──
+const LAYER_COLORS = {
+  input:     { fill: 'rgba(59,130,246,0.12)',  stroke: '#3b82f6' },
+  skills:    { fill: 'rgba(167,139,250,0.12)', stroke: '#a78bfa' },
+  artifacts: { fill: 'rgba(52,211,153,0.12)',  stroke: '#34d399' },
+};
+const STATUS_COLORS = {
+  done:    '#4ade80',
+  filled:  '#4ade80',
+  pending: '#fb923c',
+  empty:   '#334155',
+};
+const CONN_COLORS = {
+  'data-flow':    '#3b82f6',
+  'skill-invoke': '#f97316',
+};
+
+// ── SVG helpers ──
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svgEl(tag, attrs) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+// ── Render ──
+function renderDiagram() {
+  state.layers['input']     = document.getElementById('layer-input').checked;
+  state.layers['skills']    = document.getElementById('layer-skills').checked;
+  state.layers['artifacts'] = document.getElementById('layer-artifacts').checked;
+  state.conns['data-flow']     = document.getElementById('conn-dataflow').checked;
+  state.conns['skill-invoke']  = document.getElementById('conn-skillinvoke').checked;
+
+  const svg = document.getElementById('diagram');
+  svg.innerHTML = '';
+
+  // Defs: arrowhead markers
+  const defs = svgEl('defs', {});
+  ['data-flow', 'skill-invoke'].forEach(type => {
+    const color = CONN_COLORS[type];
+    const m = svgEl('marker', {
+      id: `arrow-${type}`,
+      markerWidth: '8', markerHeight: '6',
+      refX: '7', refY: '3',
+      orient: 'auto'
+    });
+    const poly = svgEl('polygon', { points: '0 0, 8 3, 0 6', fill: color });
+    m.appendChild(poly);
+    defs.appendChild(m);
+  });
+  svg.appendChild(defs);
+
+  const visibleIds = new Set(
+    NODES.filter(n => state.layers[n.layer]).map(n => n.id)
+  );
+
+  // Draw connections first (under nodes)
+  CONNECTIONS.forEach(c => {
+    if (!state.conns[c.type]) return;
+    const a = NODES.find(n => n.id === c.from);
+    const b = NODES.find(n => n.id === c.to);
+    if (!a || !b) return;
+    if (!visibleIds.has(a.id) || !visibleIds.has(b.id)) return;
+    drawConnection(svg, a, b, c);
+  });
+
+  // Draw nodes
+  NODES.forEach(n => {
+    if (!visibleIds.has(n.id)) return;
+    drawNode(svg, n);
+  });
+
+  updatePrompt();
+}
+
+function nodeCenter(n) {
+  return { cx: n.x + n.w/2, cy: n.y + n.h/2 };
+}
+
+function drawConnection(svg, a, b, c) {
+  const color = CONN_COLORS[c.type];
+  const dash  = c.type === 'skill-invoke' ? '7,4' : null;
+
+  let x1, y1, x2, y2, cpx1, cpy1, cpx2, cpy2;
+
+  if (c.vertical) {
+    // Vertical: bottom of A → top of B
+    x1 = a.x + a.w/2; y1 = a.y + a.h;
+    x2 = b.x + b.w/2; y2 = b.y;
+    cpx1 = x1; cpy1 = y1 + 40;
+    cpx2 = x2; cpy2 = y2 - 40;
+  } else if (c.reverse) {
+    // Right to left: left of A → right of B
+    x1 = a.x;     y1 = a.y + a.h/2;
+    x2 = b.x + b.w; y2 = b.y + b.h/2;
+    const dx = Math.abs(x2 - x1) * 0.5;
+    cpx1 = x1 - dx; cpy1 = y1;
+    cpx2 = x2 + dx; cpy2 = y2;
+  } else {
+    // Left to right: right of A → left of B
+    x1 = a.x + a.w; y1 = a.y + a.h/2;
+    x2 = b.x;       y2 = b.y + b.h/2;
+    const dx = Math.abs(x2 - x1) * 0.5;
+    cpx1 = x1 + dx; cpy1 = y1;
+    cpx2 = x2 - dx; cpy2 = y2;
+  }
+
+  const path = svgEl('path', {
+    d: `M${x1},${y1} C${cpx1},${cpy1} ${cpx2},${cpy2} ${x2},${y2}`,
+    fill: 'none',
+    stroke: color,
+    'stroke-width': '1.5',
+    'stroke-opacity': '0.7',
+    ...(dash ? {'stroke-dasharray': dash} : {}),
+    'marker-end': `url(#arrow-${c.type})`,
+  });
+  svg.appendChild(path);
+
+  // Connection label
+  const lx = (x1 + x2) / 2;
+  const ly = (y1 + y2) / 2 - 7;
+  const label = c.type === 'data-flow' ? '→ 데이터' : '→ 호출';
+  const t = svgEl('text', {
+    x: lx, y: ly,
+    'font-size': '9',
+    'text-anchor': 'middle',
+    fill: color,
+    opacity: '0.55',
+    'font-family': 'system-ui',
+  });
+  t.textContent = label;
+  svg.appendChild(t);
+}
+
+function drawNode(svg, n) {
+  const lc = LAYER_COLORS[n.layer];
+  const sc = STATUS_COLORS[n.status];
+  const hasComment = state.comments.some(c => c.target === n.id);
+
+  const g = svgEl('g', {
+    class: 'node',
+    cursor: 'pointer',
+    transform: `translate(0,0)`,
+  });
+
+  // Shadow / glow for done nodes
+  if (n.status === 'done' || n.status === 'filled') {
+    const glow = svgEl('rect', {
+      x: n.x-2, y: n.y-2, width: n.w+4, height: n.h+4,
+      rx: '10', fill: 'none',
+      stroke: sc, 'stroke-width': '0.5', opacity: '0.3',
+    });
+    g.appendChild(glow);
+  }
+
+  // Background
+  const bg = svgEl('rect', {
+    x: n.x, y: n.y, width: n.w, height: n.h,
+    rx: '8', fill: lc.fill,
+    stroke: lc.stroke, 'stroke-width': '1',
+  });
+  g.appendChild(bg);
+
+  // Status dot
+  const dot = svgEl('circle', {
+    cx: n.x + n.w - 12, cy: n.y + 12, r: '4',
+    fill: sc,
+  });
+  g.appendChild(dot);
+
+  // Comment indicator
+  if (hasComment) {
+    const ci = svgEl('circle', {
+      cx: n.x + n.w - 24, cy: n.y + 12, r: '4',
+      fill: '#f59e0b',
+    });
+    g.appendChild(ci);
+  }
+
+  // Label (bold)
+  const label = svgEl('text', {
+    x: n.x + n.w/2, y: n.y + 22,
+    'font-size': '12', 'font-weight': '700',
+    'text-anchor': 'middle',
+    fill: '#e2e8f0',
+    'font-family': n.layer === 'skills' ? '"SF Mono","Fira Code",monospace' : 'system-ui',
+  });
+  label.textContent = n.label;
+  g.appendChild(label);
+
+  // Subtitle (smaller, wrapped)
+  const sub = svgEl('text', {
+    x: n.x + n.w/2, y: n.y + 37,
+    'font-size': '9.5',
+    'text-anchor': 'middle',
+    fill: '#64748b',
+    'font-family': 'system-ui',
+  });
+  sub.textContent = n.subtitle.length > 22 ? n.subtitle.slice(0,21)+'…' : n.subtitle;
+  g.appendChild(sub);
+
+  // Invisible hit area
+  const hit = svgEl('rect', {
+    x: n.x, y: n.y, width: n.w, height: n.h,
+    rx: '8', fill: 'transparent', stroke: 'none',
+  });
+  hit.addEventListener('click', () => openModal(n));
+  hit.addEventListener('mouseenter', () => {
+    bg.setAttribute('stroke-width', '2');
+    bg.setAttribute('stroke', sc);
+  });
+  hit.addEventListener('mouseleave', () => {
+    bg.setAttribute('stroke-width', '1');
+    bg.setAttribute('stroke', lc.stroke);
+  });
+  g.appendChild(hit);
+
+  svg.appendChild(g);
+}
+
+// ── Modal ──
+function openModal(n) {
+  modalTargetId = n.id;
+  document.getElementById('modal-node-name').textContent = n.label;
+  document.getElementById('modal-node-sub').textContent  = n.detail;
+  const existing = state.comments.find(c => c.target === n.id);
+  document.getElementById('modal-input').value = existing ? existing.text : '';
+  document.getElementById('modal').classList.add('open');
+  document.getElementById('modal-input').focus();
+}
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  modalTargetId = null;
+}
+function saveComment() {
+  const text = document.getElementById('modal-input').value.trim();
+  if (!text) { closeModal(); return; }
+  const n = NODES.find(n => n.id === modalTargetId);
+  // Remove existing for this node
+  const idx = state.comments.findIndex(c => c.target === modalTargetId);
+  if (idx >= 0) state.comments.splice(idx, 1);
+  state.comments.push({ id: Date.now(), target: n.id, label: n.label, text });
+  closeModal();
+  renderDiagram();
+  renderComments();
+}
+document.getElementById('modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal')) closeModal();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+// ── Comments sidebar ──
+function renderComments() {
+  const cnt = document.getElementById('comment-count');
+  const list = document.getElementById('comment-list');
+  const empty = document.getElementById('no-comments');
+
+  cnt.textContent = state.comments.length;
+  if (!state.comments.length) {
+    empty.style.display = '';
+    list.innerHTML = '';
+    return;
+  }
+  empty.style.display = 'none';
+  list.innerHTML = state.comments.map(c => `
+    <div class="comment-item">
+      <div class="c-target">${c.label}</div>
+      <div class="c-text">${c.text}</div>
+      <button class="c-del" onclick="deleteComment(${c.id})">삭제</button>
+    </div>
+  `).join('');
+  updatePrompt();
+}
+
+function deleteComment(id) {
+  state.comments = state.comments.filter(c => c.id !== id);
+  renderDiagram();
+  renderComments();
+}
+
+// ── Presets ──
+function applyPreset(name) {
+  state.activePreset = name;
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+
+  const setLayer = (input, skills, artifacts) => {
+    document.getElementById('layer-input').checked     = input;
+    document.getElementById('layer-skills').checked    = skills;
+    document.getElementById('layer-artifacts').checked = artifacts;
+  };
+
+  if (name === 'all')    setLayer(true,  true,  true);
+  if (name === 'skills') setLayer(false, true,  false);
+  if (name === 'data')   setLayer(true,  false, true);
+  if (name === 'done') {
+    setLayer(true, true, true);
+    // Visual only: highlight done nodes — just re-render
+  }
+
+  renderDiagram();
+}
+
+// ── Zoom ──
+function zoom(factor) {
+  state.scale = Math.max(0.4, Math.min(2.5, state.scale * factor));
+  document.getElementById('svg-wrap').style.transform = `scale(${state.scale})`;
+}
+function resetZoom() {
+  state.scale = 1;
+  document.getElementById('svg-wrap').style.transform = `scale(1)`;
+}
+
+// ── Prompt output ──
+function updatePrompt() {
+  const layerNames = [];
+  if (state.layers['input'])     layerNames.push('입력');
+  if (state.layers['skills'])    layerNames.push('스킬');
+  if (state.layers['artifacts']) layerNames.push('아티팩트');
+
+  const doneNodes    = NODES.filter(n => n.status === 'done'    && state.layers[n.layer]);
+  const pendingNodes = NODES.filter(n => n.status === 'pending' && state.layers[n.layer]);
+  const filledNodes  = NODES.filter(n => n.status === 'filled'  && state.layers[n.layer]);
+
+  let prompt = `카드뉴스 생성 파이프라인 구성 (${layerNames.join('·')} 레이어 표시 중):\n`;
+  prompt += `/card-idea → /card-write → /card-make 3단계 파이프라인.\n`;
+
+  if (filledNodes.length) {
+    prompt += `확정 데이터: ${filledNodes.map(n => `${n.label}("${n.subtitle}")`).join(', ')}.\n`;
+  }
+  if (doneNodes.length) {
+    prompt += `구현 완료: ${doneNodes.map(n => n.label).join(', ')}.\n`;
+  }
+  if (pendingNodes.length) {
+    prompt += `미구현: ${pendingNodes.map(n => n.label).join(', ')} — 다음 구현 대상.\n`;
+  }
+
+  if (state.comments.length) {
+    prompt += `\n피드백:\n`;
+    state.comments.forEach(c => {
+      prompt += `[${c.label}] ${c.text}\n`;
+    });
+  }
+
+  document.getElementById('prompt-text').textContent = prompt.trim();
+}
+
+// ── Copy ──
+function copyPrompt() {
+  navigator.clipboard.writeText(document.getElementById('prompt-text').textContent).then(() => {
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = '복사됨!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '복사'; btn.classList.remove('copied'); }, 1500);
+  });
+}
+
+// ── Init ──
+renderDiagram();
+renderComments();
+</script>
+</body>
+</html>
