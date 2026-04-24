@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>card-write 규칙 비교 플레이그라운드</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0d0d0f; --surface:#161618; --s2:#1e1e21; --s3:#242428;
+  --border:#2a2a2d; --border2:#353539;
+  --text:#e8e8ea; --muted:#72727a; --dim:#9898a2;
+  --a:#4f9cf9; --a-dim:rgba(79,156,249,.13); --a-border:rgba(79,156,249,.35);
+  --b:#f87171; --b-dim:rgba(248,113,113,.13); --b-border:rgba(248,113,113,.35);
+  --both:#34d399; --both-dim:rgba(52,211,153,.13); --both-border:rgba(52,211,153,.35);
+  --skip:rgba(255,255,255,.06);
+  --yellow:#fbbf24; --green:#34d399;
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans KR',sans-serif;
+  --mono:'Menlo','Monaco','Consolas',monospace;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);}
+
+/* ── Header ── */
+header{
+  position:sticky;top:0;z-index:100;
+  background:var(--surface);border-bottom:1px solid var(--border);
+  padding:0 24px;height:56px;
+  display:flex;align-items:center;gap:16px;
+}
+.h-title{font-size:13px;font-weight:700;letter-spacing:.01em;flex:1;}
+.h-meta{font-size:11px;color:var(--muted);margin-top:2px;}
+
+/* Presets */
+.preset-row{display:flex;gap:4px;align-items:center;}
+.preset-label{font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.08em;margin-right:4px;}
+.preset-btn{
+  padding:4px 12px;border-radius:5px;border:1px solid var(--border2);
+  background:transparent;color:var(--dim);font-size:11px;font-weight:600;
+  cursor:pointer;font-family:var(--font);transition:all .12s;white-space:nowrap;
+}
+.preset-btn:hover{border-color:var(--text);color:var(--text);}
+.preset-btn.p-a{border-color:var(--a-border);color:var(--a);}
+.preset-btn.p-b{border-color:var(--b-border);color:var(--b);}
+.preset-btn.p-rec{border-color:var(--both-border);color:var(--both);}
+
+/* Progress */
+.progress-wrap{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.progress-bar{width:80px;height:5px;background:var(--border2);border-radius:3px;overflow:hidden;}
+.progress-fill{height:100%;border-radius:3px;background:var(--green);transition:width .3s;}
+.progress-txt{font-size:11px;color:var(--muted);}
+.progress-txt span{color:var(--green);font-weight:700;}
+
+/* ── Main layout ── */
+.pg-layout{
+  display:grid;
+  grid-template-columns:1fr;
+  min-height:calc(100vh - 56px);
+  padding-bottom:160px; /* prompt footer height */
+}
+.diff-list{padding:20px 24px;display:flex;flex-direction:column;gap:14px;}
+
+/* ── Diff Card ── */
+.diff-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  overflow:hidden;transition:border-color .2s;
+}
+.diff-card.chosen-a  {border-color:var(--a-border);}
+.diff-card.chosen-b  {border-color:var(--b-border);}
+.diff-card.chosen-both{border-color:var(--both-border);}
+.diff-card.chosen-skip{opacity:.5;}
+
+/* Card header */
+.dc-head{
+  display:flex;align-items:center;gap:10px;
+  padding:14px 18px 12px;border-bottom:1px solid var(--border);
+}
+.dc-icon{font-size:18px;flex-shrink:0;}
+.dc-title{font-size:14px;font-weight:700;flex:1;}
+.dc-desc{font-size:11px;color:var(--muted);}
+.dc-badge{
+  font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  padding:2px 8px;border-radius:4px;flex-shrink:0;
+}
+.dc-badge.a{background:var(--a-dim);color:var(--a);}
+.dc-badge.b{background:var(--b-dim);color:var(--b);}
+.dc-badge.both{background:var(--both-dim);color:var(--both);}
+
+/* Rules columns */
+.dc-rules{display:grid;grid-template-columns:1fr 1fr;gap:0;}
+.rule-col{padding:14px 18px;}
+.rule-col+.rule-col{border-left:1px solid var(--border);}
+.rule-col-head{
+  display:flex;align-items:center;gap:6px;margin-bottom:8px;
+}
+.rule-ver{
+  font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  padding:2px 7px;border-radius:3px;
+}
+.rule-ver.a{background:var(--a-dim);color:var(--a);}
+.rule-ver.b{background:var(--b-dim);color:var(--b);}
+.rule-main{font-size:13px;font-weight:700;color:var(--text);margin-bottom:6px;line-height:1.4;}
+.rule-detail{font-size:11.5px;color:var(--dim);line-height:1.65;}
+.rule-col.selected-a{background:var(--a-dim);}
+.rule-col.selected-b{background:var(--b-dim);}
+
+/* Choice buttons */
+.dc-actions{
+  padding:10px 18px 14px;display:flex;gap:6px;align-items:center;
+  border-top:1px solid var(--border);
+}
+.choice-label{font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.08em;margin-right:2px;}
+.choice-btn{
+  padding:5px 14px;border-radius:6px;border:1px solid var(--border2);
+  background:transparent;color:var(--dim);font-size:12px;font-weight:600;
+  cursor:pointer;font-family:var(--font);transition:all .12s;
+}
+.choice-btn:hover{border-color:var(--text);color:var(--text);}
+.choice-btn.active-a{border-color:var(--a);background:var(--a-dim);color:var(--a);}
+.choice-btn.active-b{border-color:var(--b);background:var(--b-dim);color:var(--b);}
+.choice-btn.active-both{border-color:var(--both);background:var(--both-dim);color:var(--both);}
+.choice-btn.active-skip{border-color:var(--border2);background:var(--skip);color:var(--muted);}
+.note-toggle{
+  margin-left:auto;font-size:11px;color:var(--muted);background:none;border:none;
+  cursor:pointer;font-family:var(--font);padding:0;transition:color .12s;
+}
+.note-toggle:hover{color:var(--text);}
+.note-wrap{
+  padding:0 18px 14px;display:none;
+}
+.note-wrap.open{display:block;}
+.note-area{
+  width:100%;background:var(--s2);border:1px solid var(--border);border-radius:7px;
+  color:var(--text);font-family:var(--font);font-size:12px;line-height:1.6;
+  padding:8px 12px;resize:none;height:54px;outline:none;transition:border-color .15s;
+}
+.note-area:focus{border-color:var(--a);}
+.note-area::placeholder{color:var(--muted);}
+
+/* ── Prompt Footer ── */
+.prompt-footer{
+  position:fixed;bottom:0;left:0;right:0;
+  background:var(--surface);border-top:1px solid var(--border2);
+  padding:12px 24px 16px;
+  display:flex;flex-direction:column;gap:8px;
+  max-height:160px;z-index:100;
+}
+.pf-head{display:flex;align-items:center;justify-content:space-between;}
+.pf-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);}
+.pf-meta{font-size:11px;color:var(--muted);}
+.copy-btn{
+  background:var(--a);color:#fff;border:none;border-radius:6px;
+  padding:5px 16px;font-size:12px;font-weight:700;cursor:pointer;
+  font-family:var(--font);transition:all .15s;
+}
+.copy-btn:hover{opacity:.85;}
+.copy-btn.ok{background:var(--green);}
+.copy-btn:disabled{opacity:.35;cursor:not-allowed;}
+.prompt-box{
+  background:var(--s2);border:1px solid var(--border);border-radius:6px;
+  padding:8px 12px;font-size:11px;font-family:var(--mono);
+  color:#7eb5e8;line-height:1.7;flex:1;overflow-y:auto;
+  white-space:pre-wrap;word-break:break-word;
+  scrollbar-width:thin;scrollbar-color:var(--border2) transparent;
+}
+.prompt-box.empty{color:var(--muted);font-family:var(--font);font-size:12px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div style="flex:1">
+    <div class="h-title">card-write 규칙 비교 플레이그라운드</div>
+    <div class="h-meta">A안 vs B안 · 선택 결과로 최종 card-write SKILL.md 업데이트 프롬프트 생성</div>
+  </div>
+
+  <div class="preset-row">
+    <span class="preset-label">프리셋</span>
+    <button class="preset-btn p-a"  onclick="applyPreset('a')">A안 전체</button>
+    <button class="preset-btn p-rec" onclick="applyPreset('rec')">추천 (구조A + 세부B)</button>
+    <button class="preset-btn p-b"  onclick="applyPreset('b')">B안 전체</button>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-bar"><div class="progress-fill" id="progFill" style="width:0%"></div></div>
+    <div class="progress-txt"><span id="progNum">0</span>/6 결정됨</div>
+  </div>
+</header>
+
+<div class="pg-layout">
+  <div class="diff-list" id="diffList"></div>
+</div>
+
+<div class="prompt-footer">
+  <div class="pf-head">
+    <div>
+      <div class="pf-label">Claude 프롬프트 — card-write SKILL.md 업데이트</div>
+      <div class="pf-meta" id="pfMeta">규칙을 선택하면 프롬프트가 생성됩니다</div>
+    </div>
+    <button class="copy-btn" id="copyBtn" onclick="copyPrompt()" disabled>복사</button>
+  </div>
+  <div class="prompt-box empty" id="promptBox">규칙을 하나 이상 선택하면 여기에 프롬프트가 생성됩니다.</div>
+</div>
+
+<script>
+'use strict';
+
+// ── Diff Data ──────────────────────────────────────────────────────
+const DIFFS = [
+  {
+    id: 'structure',
+    icon: '🗂',
+    title: '슬라이드 구조',
+    desc: '5장의 감정 흐름 순서',
+    a: {
+      main: '공감/훅 → 문제 → 해결 → 증거 → CTA',
+      detail: '1장에서 공감을 먼저 확보한 뒤 문제를 드러낸다. 해결과 증거 순서로 논리적으로 신뢰를 쌓는다.',
+    },
+    b: {
+      main: '표지(질문) → 공감 → 전환 → 증거/팁 → CTA',
+      detail: '질문으로 스크롤을 멈추게 한다. 전환 카드(관점 뒤집기)로 예상을 깨고 긴장감을 만든다.',
+    },
+    promptA: '슬라이드 구조는 A안을 유지한다: 공감/훅(1장) → 문제(2장) → 해결(3장) → 증거(4장) → CTA(5장)',
+    promptB: '슬라이드 구조는 B안으로 변경한다: 표지/질문(1장) → 공감(2장) → 전환(3장) → 증거/팁(4장) → CTA(5장)',
+    promptBoth: '슬라이드 구조는 주제에 따라 A안(공감 시작)과 B안(질문 시작) 중 선택한다 — 감성적 주제는 A안, 정보성·반전 주제는 B안',
+  },
+  {
+    id: 'opening',
+    icon: '🎯',
+    title: '1장 시작 방식',
+    desc: '첫 번째 카드를 어떻게 여는가',
+    a: {
+      main: '공감에서 시작 — "맞아, 나 얘기네"',
+      detail: '"문제는~", "왜~" 같은 직접 문제 제시 금지. 독자가 자연스럽게 자기 이야기로 느끼게 한다.',
+    },
+    b: {
+      main: '반드시 질문형 — "왜 ~?" / "~하고 있나요?"',
+      detail: '단언형("~입니다"), 명령형("~하세요") 금지. 헤드라인 15자 이내 + 부제 1줄(선택). 독자의 내면 답을 유도한다.',
+    },
+    promptA: '1장 시작은 A안 유지: 공감으로 시작하며 문제 직접 제시 금지',
+    promptB: '1장 시작은 B안으로 변경: 반드시 질문형으로 시작 ("왜 ~?" / "~하고 있나요?"), 단언형·명령형 금지',
+    promptBoth: '1장 시작: 공감 방식(A안)과 질문 방식(B안) 모두 허용. 주제에 따라 작성자가 선택',
+  },
+  {
+    id: 'temp',
+    icon: '🌡',
+    title: '감정 온도 표시',
+    desc: '각 슬라이드의 감정 강도를 명시적으로 표기하는가',
+    a: {
+      main: '없음',
+      detail: '감정 온도 개념 없음. 역할 설명(표 형태)으로 방향을 잡는다. 더 단순하고 유연하다.',
+    },
+    b: {
+      main: '각 슬라이드에 🌡 N/5 표시 필수',
+      detail: '1/5(잔잔) ~ 5/5(강한 행동촉구). 같은 온도 3연속 금지. 출력 시 온도 흐름을 톤앤매너에 기록한다.',
+    },
+    promptA: '감정 온도 표시 없이 역할 설명으로만 방향을 잡는다 (A안 유지)',
+    promptB: '감정 온도를 추가한다: 각 슬라이드에 🌡 N/5 필수 표기, 같은 온도 3연속 금지, 출력 시 흐름 기록',
+    promptBoth: '감정 온도는 선택 표기: 표기하면 B안 규칙(3연속 금지) 적용, 표기하지 않아도 무방',
+  },
+  {
+    id: 'card3',
+    icon: '🔄',
+    title: '3번 카드 역할',
+    desc: '시리즈 중간의 전환점을 어떻게 설계하는가',
+    a: {
+      main: '해결 — 구체적이고 실행 가능한 해법 제시',
+      detail: '문제를 확인했으니 바로 해법을 준다. 논리적 흐름이 자연스럽고 독자가 기대하는 패턴이다.',
+    },
+    b: {
+      main: '전환 — 관점 뒤집기 / 의외성',
+      detail: '독자의 예상을 깬다. 긴장감이 4/5로 올라가며 "어, 그렇구나" 반응을 유도한다. 해결은 4장으로 미룬다.',
+    },
+    promptA: '3번 카드는 A안 유지: 구체적이고 실행 가능한 해결책 제시',
+    promptB: '3번 카드는 B안으로 변경: 관점 뒤집기 / 의외성 전환 카드로 변경',
+    promptBoth: '3번 카드: 주제에 따라 해결 카드(A안)와 전환 카드(B안) 중 선택 가능',
+  },
+  {
+    id: 'cta',
+    icon: '🚀',
+    title: 'CTA 작성 기준',
+    desc: '마지막 카드의 행동 촉구 수준',
+    a: {
+      main: '행동 1가지 — 오늘 할 수 있어야 한다',
+      detail: '단일 행동 원칙. 구체성 수준은 작성자 재량.',
+    },
+    b: {
+      main: '단일 + 즉시 + 난이도 최소화',
+      detail: '좋은 예: "퇴근 후 은행 앱 열어서 \'청년도약\' 검색". 나쁜 예: "건강한 습관을 시작해 보세요". 독자가 "이건 할 수 있겠다"고 느껴야 한다.',
+    },
+    promptA: 'CTA는 A안 유지: 오늘 할 수 있는 행동 1가지',
+    promptB: 'CTA는 B안으로 강화: 단일 행동 + 즉시 실행 가능 + 난이도 최소화. 예시 필수 포함 (좋은 예 / 나쁜 예)',
+    promptBoth: 'CTA: 단일 행동 원칙(A안) + B안의 즉시 실행·난이도 최소화 기준 추가',
+  },
+  {
+    id: 'validation',
+    icon: '✅',
+    title: '출력 전 내부 검증',
+    desc: '카피를 출력하기 전 체크리스트 단계',
+    a: {
+      main: '없음 — 바로 출력',
+      detail: '별도 검증 단계 없이 작성 후 즉시 출력한다. 더 단순하고 빠르다.',
+    },
+    b: {
+      main: '3가지 항목 체크 후 출력',
+      detail: '① 1장이 질문형인가? ② 같은 온도 3연속인가? ③ CTA가 단일 구체 행동인가? 실패 항목은 수정 후 출력.',
+    },
+    promptA: '출력 전 검증 단계 없음 (A안 유지)',
+    promptB: '출력 전 내부 검증 추가: ① 1장 질문형 확인 ② 감정 온도 3연속 확인 ③ CTA 단일 구체 행동 확인 — 실패 시 수정 후 출력',
+    promptBoth: '출력 전 검증은 B안을 기준으로 하되, 감정 온도를 쓰지 않으면 ①③만 체크',
+  },
+];
+
+// ── State ──────────────────────────────────────────────────────────
+const state = {
+  choices: Object.fromEntries(DIFFS.map(d => [d.id, null])), // null | 'a' | 'b' | 'both' | 'skip'
+  notes:   Object.fromEntries(DIFFS.map(d => [d.id, ''])),
+};
+
+// ── Presets ────────────────────────────────────────────────────────
+const PRESETS = {
+  a:   Object.fromEntries(DIFFS.map(d => [d.id, 'a'])),
+  b:   Object.fromEntries(DIFFS.map(d => [d.id, 'b'])),
+  rec: {
+    structure:  'a',    // 기존 구조 유지
+    opening:    'b',    // 질문형 표지
+    temp:       'b',    // 감정 온도 추가
+    card3:      'both', // 주제에 따라 선택
+    cta:        'both', // A 단순 + B 구체화
+    validation: 'b',    // 검증 단계 추가
+  },
+};
+
+function applyPreset(key) {
+  const p = PRESETS[key];
+  Object.keys(p).forEach(id => { state.choices[id] = p[id]; });
+  renderAll();
+}
+
+// ── Render ────────────────────────────────────────────────────────
+function renderAll() {
+  DIFFS.forEach(d => renderCard(d));
+  updateProgress();
+  buildPrompt();
+}
+
+function renderCard(d) {
+  const card  = document.getElementById(`card-${d.id}`);
+  const ch    = state.choices[d.id];
+
+  // Card border class
+  card.className = 'diff-card' + (ch ? ` chosen-${ch}` : '');
+
+  // Rule column highlights
+  const colA = document.getElementById(`col-a-${d.id}`);
+  const colB = document.getElementById(`col-b-${d.id}`);
+  colA.className = 'rule-col' + (ch === 'a' || ch === 'both' ? ' selected-a' : '');
+  colB.className = 'rule-col' + (ch === 'b' || ch === 'both' ? ' selected-b' : '');
+
+  // Badge
+  const badge = document.getElementById(`badge-${d.id}`);
+  if (ch === 'a')    { badge.textContent='A안 선택'; badge.className='dc-badge a'; }
+  else if (ch === 'b')    { badge.textContent='B안 선택'; badge.className='dc-badge b'; }
+  else if (ch === 'both') { badge.textContent='둘 다';   badge.className='dc-badge both'; }
+  else if (ch === 'skip') { badge.textContent='건너뜀';  badge.className='dc-badge'; badge.style.color='var(--muted)'; }
+  else { badge.textContent='미결정'; badge.className='dc-badge'; badge.style.color='var(--muted)'; }
+
+  // Choice buttons
+  ['a','b','both','skip'].forEach(v => {
+    const btn = document.getElementById(`btn-${v}-${d.id}`);
+    btn.className = 'choice-btn' + (ch === v ? ` active-${v}` : '');
+  });
+
+  // Note toggle label
+  const nt = document.getElementById(`note-toggle-${d.id}`);
+  const nw = document.getElementById(`note-wrap-${d.id}`);
+  const hasNote = state.notes[d.id].trim();
+  nt.textContent = hasNote ? '📝 메모 있음' : '+ 메모';
+  nt.style.color = hasNote ? 'var(--green)' : '';
+}
+
+// ── Choices ───────────────────────────────────────────────────────
+function choose(id, val) {
+  state.choices[id] = state.choices[id] === val ? null : val;
+  renderCard(DIFFS.find(d => d.id === id));
+  updateProgress();
+  buildPrompt();
+}
+
+function toggleNote(id) {
+  const nw = document.getElementById(`note-wrap-${id}`);
+  nw.classList.toggle('open');
+}
+
+// ── Progress ──────────────────────────────────────────────────────
+function updateProgress() {
+  const decided = Object.values(state.choices).filter(v => v && v !== 'skip').length;
+  const total = DIFFS.length;
+  document.getElementById('progNum').textContent  = decided;
+  document.getElementById('progFill').style.width = (decided / total * 100) + '%';
+}
+
+// ── Prompt Builder ────────────────────────────────────────────────
+function buildPrompt() {
+  const lines = [];
+  const decided = DIFFS.filter(d => state.choices[d.id] && state.choices[d.id] !== 'skip');
+
+  if (decided.length === 0) {
+    document.getElementById('promptBox').textContent = '규칙을 하나 이상 선택하면 여기에 프롬프트가 생성됩니다.';
+    document.getElementById('promptBox').classList.add('empty');
+    document.getElementById('copyBtn').disabled = true;
+    document.getElementById('pfMeta').textContent = '규칙을 선택하면 프롬프트가 생성됩니다';
+    return;
+  }
+
+  lines.push('card-write/SKILL.md를 아래 결정사항으로 업데이트해줘.\n');
+  lines.push('## 업데이트할 규칙\n');
+
+  decided.forEach((d, i) => {
+    const ch  = state.choices[d.id];
+    const txt = ch === 'a' ? d.promptA : ch === 'b' ? d.promptB : d.promptBoth;
+    lines.push(`${i + 1}. **${d.title}**: ${txt}`);
+    const note = state.notes[d.id].trim();
+    if (note) lines.push(`   → 추가 메모: ${note}`);
+  });
+
+  const skipped = DIFFS.filter(d => state.choices[d.id] === 'skip');
+  if (skipped.length > 0) {
+    lines.push('\n## 변경하지 않는 항목\n');
+    skipped.forEach(d => lines.push(`- ${d.title} (현재 card-write 값 유지)`));
+  }
+
+  const undecided = DIFFS.filter(d => !state.choices[d.id]);
+  if (undecided.length > 0) {
+    lines.push('\n## 미결정 항목 (네가 판단해서 결정해줘)\n');
+    undecided.forEach(d => {
+      lines.push(`- **${d.title}**: A안("${d.a.main}") vs B안("${d.b.main}")`);
+    });
+  }
+
+  lines.push('\n## 공통 규칙 (유지)\n');
+  lines.push('- 헤드라인 15자 이내');
+  lines.push('- 본문 카드 1장에 3~4줄 이내');
+  lines.push('- 번역투 금지 ("~하는 것입니다", "~할 수 있습니다")');
+  lines.push('- 전문용어 첫 등장 시 괄호로 설명');
+  lines.push('- 카피 수정 시 전체 재작성 금지 — 해당 카드만 교체');
+  lines.push('- 모든 출력 한국어');
+  lines.push('\n위 결정사항을 반영한 최종 card-write/SKILL.md를 생성해줘.');
+
+  const out = lines.join('\n');
+  const promptBox = document.getElementById('promptBox');
+  promptBox.textContent = out;
+  promptBox.classList.remove('empty');
+  document.getElementById('copyBtn').disabled = false;
+  document.getElementById('pfMeta').textContent = `${decided.length}개 결정 반영됨`;
+}
+
+// ── Copy ─────────────────────────────────────────────────────────
+function copyPrompt() {
+  const box = document.getElementById('promptBox');
+  if (box.classList.contains('empty')) return;
+  navigator.clipboard.writeText(box.textContent).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '복사됨!'; btn.classList.add('ok');
+    setTimeout(() => { btn.textContent = '복사'; btn.classList.remove('ok'); }, 1600);
+  });
+}
+
+// ── Build DOM ────────────────────────────────────────────────────
+function buildDiffCards() {
+  const list = document.getElementById('diffList');
+  list.innerHTML = DIFFS.map(d => `
+    <div class="diff-card" id="card-${d.id}">
+      <div class="dc-head">
+        <span class="dc-icon">${d.icon}</span>
+        <div>
+          <div class="dc-title">${d.title}</div>
+          <div class="dc-desc">${d.desc}</div>
+        </div>
+        <div class="dc-badge" id="badge-${d.id}" style="color:var(--muted)">미결정</div>
+      </div>
+
+      <div class="dc-rules">
+        <div class="rule-col" id="col-a-${d.id}">
+          <div class="rule-col-head"><span class="rule-ver a">A안</span></div>
+          <div class="rule-main">${d.a.main}</div>
+          <div class="rule-detail">${d.a.detail}</div>
+        </div>
+        <div class="rule-col" id="col-b-${d.id}">
+          <div class="rule-col-head"><span class="rule-ver b">B안</span></div>
+          <div class="rule-main">${d.b.main}</div>
+          <div class="rule-detail">${d.b.detail}</div>
+        </div>
+      </div>
+
+      <div class="dc-actions">
+        <span class="choice-label">선택</span>
+        <button class="choice-btn" id="btn-a-${d.id}"    onclick="choose('${d.id}','a')">A안</button>
+        <button class="choice-btn" id="btn-b-${d.id}"    onclick="choose('${d.id}','b')">B안</button>
+        <button class="choice-btn" id="btn-both-${d.id}" onclick="choose('${d.id}','both')">둘 다</button>
+        <button class="choice-btn" id="btn-skip-${d.id}" onclick="choose('${d.id}','skip')">건너뜀</button>
+        <button class="note-toggle" id="note-toggle-${d.id}" onclick="toggleNote('${d.id}')">+ 메모</button>
+      </div>
+
+      <div class="note-wrap" id="note-wrap-${d.id}">
+        <textarea class="note-area" placeholder="추가 조건이나 메모를 입력하세요..."
+          oninput="state.notes['${d.id}']=this.value;renderCard(DIFFS.find(d=>d.id==='${d.id}'));buildPrompt();"
+        ></textarea>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── Init ──────────────────────────────────────────────────────────
+buildDiffCards();
+renderAll();
+</script>
+</body>
+</html>
